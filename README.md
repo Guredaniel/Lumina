@@ -1,152 +1,208 @@
 # Lumina - Native macOS Photo Browser
 
-A native macOS app built with SwiftUI that displays photos organized by month with quick previews and metadata.
+Lumina is a native macOS photo browser built with SwiftUI. It scans local photo folders, organizes images by capture date and location, and provides a fast native browsing, preview, and slideshow experience.
 
 ## Features
 
-- 📁 Select any folder to scan for photos recursively
-- 📅 Organizes photos by capture month and year using embedded capture timestamps, with file-date fallback
-- 🗺️ Shows GPS-tagged photos on a map, grouped by nearby locations, with direct preview access and a date-range filter
-- 🖼️ Efficient thumbnail generation with caching
-- 👁️ Quick preview with full-resolution image display
-- ▶️ Looping slideshow playback with an interval configured in General settings
-- 📊 EXIF metadata extraction (date, camera, dimensions)
-- 💨 Fast and responsive UI with background processing
-- 🎨 Native macOS design with dark mode support
+- Scan selected folders recursively for photos and supported videos
+- Organize photos by capture month and year, with file-date fallback
+- Browse by source folder, year, month, favorites, or map
+- View geotagged photos on MapKit and filter locations by date range
+- Preview full-resolution images with EXIF metadata and navigation controls
+- Play looping slideshows with configurable intervals
+- Play supported videos and Live Photos
+- Create and manage favorite photos and manual photo albums
+- Automatically detect trip albums from photo dates and locations
+- Rename, lock, hide, restore, and customize trip and album icons
+- Select multiple photos for batch favorite, album, and deletion operations
+- Cache thumbnails in memory and on disk for fast revisits
+- Persist photo metadata, favorites, trip data, and location lookups locally
+- Configure appearance, slideshow, Live Photo, trip, directory, storage, and privacy settings
 
-The Map view uses Apple MapKit for map data, so an internet connection may be needed to load map tiles.
+The Map view uses Apple MapKit. Reverse geocoding can contact Apple's location services unless it is disabled in Privacy settings.
 
 ## System Requirements
 
 - macOS 27.0 or later
-- Xcode or Swift toolchain with Swift 6.4 or later (for building)
+- An Xcode release that includes Swift 6.4 or later, or a standalone Swift 6.4 or later toolchain
 
-## Setup & Building
+## Setup and Building
 
-Clone the repository, then use the build script to create a macOS app bundle:
+Clone the repository and build a macOS app bundle:
 
 ```bash
-git clone https://github.com/Guredaniel/PhotoViewer.git
-cd PhotoViewer
+git clone https://github.com/Guredaniel/Lumina.git
+cd Lumina
 ./build.sh release
 ```
 
-The release build creates `build/Lumina.app` and launches it. To build without creating an app bundle, use Swift Package Manager directly:
+The release build creates `build/Lumina.app` and launches it. Use `./build.sh debug` to build a debug bundle with an optional launch prompt.
+
+To build with Swift Package Manager without creating an app bundle:
 
 ```bash
 swift build --configuration release
 ```
 
-## Project Structure
-
-```
-PhotoViewer/
-├── Sources/PhotoViewer/
-│   ├── Models/
-│   │   ├── Photo.swift              # Individual photo model with metadata
-│   │   ├── PhotoMonth.swift         # Month grouping container
-│   │   └── ThumbnailCache.swift     # Dual-level thumbnail caching
-│   ├── Services/
-│   │   ├── PhotoScanner.swift       # Directory scanning & EXIF extraction
-│   │   └── ThumbnailService.swift   # Async thumbnail generation with QLThumbnailGenerator
-│   ├── ViewModels/
-│   │   └── PhotoViewModel.swift     # State management & coordination
-│   ├── Views/
-│   │   ├── ContentView.swift        # Main interface
-│   │   ├── PhotoGridView.swift      # LazyVGrid for responsive layout
-│   │   └── PreviewView.swift        # Full-size preview with metadata
-│   └── PhotoViewerApp.swift         # App entry point
-├── Info.plist                        # App configuration
-├── Package.swift                     # Swift package manifest
-└── build.sh                           # SwiftPM app bundle build script
-```
+The executable is available in the SwiftPM build directory as `Lumina`.
 
 ## Usage
 
-1. **Launch the app** - either from Xcode or by running the built app
-2. **Select a folder** - click "Select Folder" button and choose a directory
-3. **Browse photos** - photos automatically organize by month
-4. **View details** - click on a thumbnail to see full-size image and EXIF data
-5. **Change folder** - click "Change Folder" to select a different directory
+1. Launch Lumina and open **Settings > Directories** to add photo folders.
+2. Use **All Photos**, **Favorites**, **Sources**, or the timeline sidebar to browse the library.
+3. Open the **Map** view to explore geotagged photos and optionally limit it to a date range.
+4. Select a thumbnail to open the full preview, view metadata, navigate photos, or start a slideshow.
+5. Use the photo context menu or preview controls to favorite, add to an album, or delete photos.
+6. Use Settings to adjust grid density, slideshow interval, Live Photo playback, trip detection, cache storage, and location privacy.
+
+Lumina refreshes the source folders from the sidebar refresh action or **View > Refresh Library**.
+
+## Project Structure
+
+```text
+Lumina/
+├── Sources/PhotoViewer/
+│   ├── Database/
+│   │   └── SQLiteDatabase.swift         # Local photo and location data
+│   ├── Managers/
+│   │   ├── DirectoryManager.swift       # Stored source folders
+│   │   ├── FavoriteManager.swift        # Favorite state
+│   │   └── ScanCoordinator.swift        # Coordinated library scans
+│   ├── Models/
+│   │   ├── AppSettings.swift            # Persistent app preferences
+│   │   ├── Photo.swift                  # Photo metadata model
+│   │   ├── PhotoMonth.swift             # Timeline grouping
+│   │   ├── TripAlbum.swift              # Trip and manual album model
+│   │   ├── ThumbnailCache.swift         # Cache coordination
+│   │   ├── ThumbnailCacheManager.swift  # Shared cache interface
+│   │   ├── MemoryCacheLayer.swift       # In-memory thumbnail cache
+│   │   └── DiskCacheLayer.swift         # Persistent thumbnail cache
+│   ├── Resources/
+│   │   └── icon.icns                    # App bundle icon
+│   ├── Services/
+│   │   ├── PhotoScanner.swift           # Recursive scanning and metadata
+│   │   ├── ThumbnailService.swift       # Thumbnail generation
+│   │   └── TripDetectionService.swift   # Automatic trip grouping
+│   ├── ViewModels/
+│   │   └── PhotoViewModel.swift         # Library state and coordination
+│   ├── Views/
+│   │   ├── ContentView.swift            # Navigation split view
+│   │   ├── PhotoGridView.swift          # Timeline and photo grid
+│   │   ├── PhotoMapView.swift           # MapKit photo browser
+│   │   ├── PreviewView.swift            # Full preview and slideshow
+│   │   └── SettingsView.swift           # App preferences
+│   └── PhotoViewerApp.swift             # App entry point
+├── Tests/PhotoViewerTests/              # Unit and integration tests
+├── Info.plist                           # macOS app metadata
+├── Package.swift                        # Swift package manifest
+└── build.sh                             # SwiftPM app bundle build script
+```
 
 ## Key Technologies
 
-- **SwiftUI** - Modern declarative UI framework for macOS
+- **SwiftUI** - Native macOS interface
+- **Swift Concurrency** - Coordinated background scanning and thumbnail work
 - **ImageIO** - EXIF metadata extraction
-- **QuickLookThumbnailing (QLThumbnailGenerator)** - High-performance thumbnail generation
-- **NSCache** - In-memory thumbnail caching
-- **FileManager** - Directory traversal and file operations
-- **Combine/async-await** - Asynchronous operations
+- **SQLite** - Local photo, trip, favorite, and geocoding metadata
+- **MapKit and Core Location** - Photo map groups and geographic metadata
+- **AVFoundation and AVKit** - Video and Live Photo playback
+- **QuickLookThumbnailing** - Thumbnail generation
+- **NSCache and disk caching** - Dual-level thumbnail caching
 
-## Performance Optimizations
+## Performance and Storage
 
-1. **Lazy Loading** - Thumbnails generated on-demand as user scrolls
-2. **Dual-Level Caching** - In-memory cache + disk cache for fast reopens
-3. **Background Processing** - Directory scanning and thumbnail generation on background threads
-4. **Responsive Grid** - LazyVGrid automatically adjusts columns to window width
-5. **Memory Management** - Cache purging when size limit exceeded
+- The grid loads thumbnails lazily as items become visible.
+- Memory and disk thumbnail caches reduce repeated image rendering.
+- Scanning runs in the background and updates the library incrementally.
+- The SwiftPM thumbnail cache defaults to 50 MB in memory and 100 MB on disk.
+- The disk cache is stored in `~/Library/Caches/com.photoviewer/thumbnails`.
+- SQLite stores library metadata and resolved location names locally.
+
+## Testing
+
+Run the SwiftPM test suite:
+
+```bash
+swift test
+```
+
+The tests cover photo navigation, scanner behavior, thumbnails, map location grouping, trips and albums, batch operations, and settings-related behavior.
 
 ## Known Limitations
 
-- Currently scans local directories only (no network locations or external drive monitoring)
-- Recursive search can be slow on very large directory trees (100k+ files)
-- Some rare image formats may fall back to NSImage thumbnail generation
+- Only local directories are scanned; network locations and external-drive change monitoring are not supported.
+- Recursive scans can be slow for very large directory trees.
+- Map tiles and reverse geocoding require network access from Apple services.
+- Some uncommon image or video formats may use fallback metadata or thumbnail paths.
 
 ## Troubleshooting
 
-### "Permission Denied" Error
-- Ensure the app has permission to access the selected folder
-- Check System Preferences > Security & Privacy
+### Permission Denied
+
+- Ensure Lumina has permission to access each selected folder.
+- Open **System Settings > Privacy & Security > Files and Folders** and review access if the folder is not visible.
+- Remove and re-add folders in **Settings > Directories** if permissions change.
 
 ### Thumbnails Not Loading
-- First load generates thumbnails (may take time with many images)
-- Restart the app to use cached thumbnails
-- Check ~/Library/Caches/com.photoviewer/thumbnails/ for cache
 
-### App Crashes When Selecting Large Folder
-- This is typically due to memory constraints with 10,000+ images
-- Try selecting a subfolder with fewer images
-- Consider increasing available RAM
+- The first pass for a large library can take time.
+- Open **Settings > Storage** to inspect disk cache usage or clear the thumbnail cache.
+- If needed, remove `~/Library/Caches/com.photoviewer/thumbnails` while Lumina is closed.
+
+### App Appears to Stall with a Large Folder
+
+- Start with a smaller subfolder if the source contains tens of thousands of images.
+- Keep Lumina open while the initial scan and thumbnail cache build complete.
+- Check the macOS Console for Lumina or `PhotoViewer` log messages.
 
 ## Building for Distribution
 
-To create a signed and notarized app for distribution:
+The release build creates an unsigned app bundle:
 
 ```bash
-# Build the app bundle
 ./build.sh release
+```
 
-# Sign the app (requires Developer ID)
+For Developer ID distribution, sign and optionally notarize the bundle:
+
+```bash
 codesign --deep --force --verify --verbose --sign "Developer ID Application" ./build/Lumina.app
+xcrun notarytool submit Lumina.dmg --keychain-profile "YourNotaryProfile" --wait
+```
 
-# Create DMG for distribution
+Create a DMG before submitting it for notarization:
+
+```bash
 hdiutil create -volname Lumina -srcfolder ./build/Lumina.app -ov -format UDZO Lumina.dmg
 ```
 
 ## Development Notes
 
-### Adding Support for New Image Formats
-- Update `supportedUTTypes` in `PhotoScanner.swift`
-- Add type identifiers to the array
+### Adding Supported Image Formats
+
+- Update `AppConstants.SupportedFormats.imageUTTypes` and `imageExtensions` in [AppConstants.swift](Sources/PhotoViewer/Services/AppConstants.swift).
+- Add matching test coverage in [PhotoScannerTests.swift](Tests/PhotoViewerTests/PhotoScannerTests.swift).
 
 ### Modifying Cache Behavior
-- Adjust cache size limits in `ThumbnailCache.swift`:
-  - `maxCacheSize` - Total disk cache size
-  - `memoryCache.totalCostLimit` - In-memory cache size
-  - `memoryCache.countLimit` - Max number of cached thumbnails
 
-### Debugging EXIF Extraction
-- Enable debug logging in `PhotoScanner.extractImageDate()`
-- Check extracted metadata in Console.app
+- Update thumbnail size and limits in [AppConstants.swift](Sources/PhotoViewer/Services/AppConstants.swift).
+- Disk cache implementation is in [DiskCacheLayer.swift](Sources/PhotoViewer/Models/DiskCacheLayer.swift).
+- Memory cache implementation is in [MemoryCacheLayer.swift](Sources/PhotoViewer/Models/MemoryCacheLayer.swift).
+
+### Privacy
+
+When location lookup is enabled, Lumina may send photo GPS coordinates to Apple's reverse-geocoding services. Use **Settings > Privacy** to disable location lookup or clear the local location cache.
 
 ## License
 
-Created with ❤️ for macOS users who organize their photo libraries effectively.
+A license is not currently declared in the repository. Do not redistribute Lumina until the project owner adds and confirms a license.
 
 ## Support
 
-For issues or feature requests, please create a detailed report including:
+For issues or feature requests, include:
+
 - macOS version
-- Xcode version
-- Number of photos in tested directory
-- Any error messages from Console.app
+- Xcode or Swift toolchain version
+- Approximate number of photos and videos in the source folder
+- Relevant Lumina settings
+- Error details from Console.app
