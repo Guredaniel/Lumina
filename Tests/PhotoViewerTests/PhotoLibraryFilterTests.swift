@@ -38,6 +38,16 @@ final class PhotoLibraryFilterTests: XCTestCase {
         XCTAssertEqual(filter([image, video], mediaType: .videos), [video])
     }
 
+    func testMediaCountLabelIncludesSeparatePhotoAndVideoCounts() {
+        let image = makePhoto(filename: "image.jpg")
+        let video = makePhoto(filename: "clip.mov", isVideo: true)
+
+        XCTAssertEqual(
+            PhotoLibraryFilter.mediaCountLabel(for: [image, video]),
+            "1 photo · 1 video"
+        )
+    }
+
     func testFavoritesAndValidLocationFiltersCanBeCombined() {
         let favoriteWithLocation = makePhoto(
             filename: "favorite.jpg",

@@ -134,7 +134,7 @@ struct PhotoMapView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(selectionTitle)
                                 .font(.headline)
-                            Text(photoCountLabel(selectedPhotos.count))
+                            Text(PhotoLibraryFilter.mediaCountLabel(for: selectedPhotos))
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
@@ -267,9 +267,6 @@ struct PhotoMapView: View {
         .accessibilityLabel("Preview \(photo.filename)")
     }
 
-    private func photoCountLabel(_ count: Int) -> String {
-        "\(count) photo\(count == 1 ? "" : "s")"
-    }
 }
 
 private struct ClusteredPhotoMap: NSViewRepresentable {

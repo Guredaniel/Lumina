@@ -416,6 +416,32 @@ struct ContentView: View {
                 }
             }
             .navigationTitle(detailTitle)
+        } else if hasSearchQuery {
+            VStack(spacing: 0) {
+                photoFilterControls
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        matchingAlbumResults
+                        if !searchResultPhotos.isEmpty {
+                            PhotoGridView(
+                                title: "Photos & Videos",
+                                photos: searchResultPhotos,
+                                viewModel: viewModel
+                            )
+                        }
+                    }
+                }
+                .overlay {
+                    if searchResultPhotos.isEmpty && matchingAlbums.isEmpty {
+                        noMatchingPhotosView
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                selectionBubble
+                    .padding(20)
+            }
+            .navigationTitle("Search Results")
         } else {
             VStack(spacing: 0) {
                 photoFilterControls
@@ -613,10 +639,16 @@ struct ContentView: View {
 
             Spacer()
 
-            Text("\(matchingPhotos.count) of \(selectedScopePhotos.count) photos")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+            if hasSearchQuery {
+                Text(searchResultSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("\(matchingPhotos.count) of \(selectedScopePhotos.count) items")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
         }
         .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
         .padding(.vertical, 10)
@@ -644,8 +676,16 @@ struct ContentView: View {
     }
 
     private var matchingPhotos: [Photo] {
+        filteredPhotos(selectedScopePhotos)
+    }
+
+    private var searchResultPhotos: [Photo] {
+        filteredPhotos(viewModel.allPhotosFlat)
+    }
+
+    private func filteredPhotos(_ photos: [Photo]) -> [Photo] {
         PhotoLibraryFilter.filter(
-            selectedScopePhotos,
+            photos,
             searchText: searchText,
             mediaType: mediaFilter,
             favoritePaths: viewModel.favoritePaths,
@@ -659,11 +699,18 @@ struct ContentView: View {
         PhotoLibraryFilter.matchingAlbums(viewModel.tripAlbums, searchText: searchText)
     }
 
+    private var searchResultSummary: String {
+        let mediaLabel = PhotoLibraryFilter.mediaCountLabel(for: searchResultPhotos)
+        guard !matchingAlbums.isEmpty else { return mediaLabel }
+        let albumLabel = "\(matchingAlbums.count) album\(matchingAlbums.count == 1 ? "" : "s")"
+        return searchResultPhotos.isEmpty ? albumLabel : "\(mediaLabel) · \(albumLabel)"
+    }
+
     @ViewBuilder
     private var matchingAlbumResults: some View {
         if !matchingAlbums.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Matching Albums")
+                Text("Albums")
                     .font(.headline)
                     .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
                     .padding(.top, AppConstants.GridDisplay.gridPadding)
@@ -676,7 +723,7 @@ struct ContentView: View {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(album.title)
-                                Text(album.photoCountLabel)
+                                Text(PhotoLibraryFilter.mediaCountLabel(for: album.photos))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -719,15 +766,7 @@ struct ContentView: View {
     }
 
     private func filteredMonth(_ month: PhotoMonth) -> PhotoMonth? {
-        let photos = PhotoLibraryFilter.filter(
-            month.photos,
-            searchText: searchText,
-            mediaType: mediaFilter,
-            favoritePaths: viewModel.favoritePaths,
-            favoritesOnly: favoritesOnly,
-            locationOnly: locationOnly,
-            dateRange: activeDateRange
-        )
+        let photos = filteredPhotos(month.photos)
         guard !photos.isEmpty else { return nil }
         return PhotoMonth(year: month.year, month: month.month, photos: photos)
     }

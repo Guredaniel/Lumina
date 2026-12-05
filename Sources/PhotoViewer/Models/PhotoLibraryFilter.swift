@@ -17,6 +17,20 @@ enum PhotoMediaFilter: String, CaseIterable, Identifiable {
 }
 
 enum PhotoLibraryFilter {
+    static func mediaCountLabel(for photos: [Photo]) -> String {
+        let videoCount = photos.filter(\.isVideo).count
+        let photoCount = photos.count - videoCount
+
+        switch (photoCount, videoCount) {
+        case (_, 0):
+            return "\(photoCount) photo\(photoCount == 1 ? "" : "s")"
+        case (0, _):
+            return "\(videoCount) video\(videoCount == 1 ? "" : "s")"
+        default:
+            return "\(photoCount) photos · \(videoCount) videos"
+        }
+    }
+
     static func matchingAlbums(_ albums: [TripAlbum], searchText: String) -> [TripAlbum] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return [] }
