@@ -18,8 +18,6 @@ struct ContentView: View {
     @State private var selection: SidebarSelection? = .allPhotos
     @State private var searchText = ""
     @State private var mediaFilter = PhotoMediaFilter.all
-    @State private var favoritesOnly = false
-    @State private var locationOnly = false
     @State private var dateFilterEnabled = false
     @State private var dateFilterFollowsTimelineSelection = false
     @State private var dateFilterPresented = false
@@ -83,6 +81,16 @@ struct ContentView: View {
             sidebarView
         } detail: {
             detailView
+                .toolbar {
+                    ToolbarItemGroup(placement: .automatic) {
+                        if !viewModel.selectedDirectories.isEmpty,
+                           viewModel.errorMessage == nil,
+                           !viewModel.isLoading {
+                            mediaFilterMenu
+                            dateFilterButton
+                        }
+                    }
+                }
         }
         .frame(minWidth: 800, minHeight: 600)
         .searchable(text: $searchText, placement: .toolbar, prompt: "Search photos and albums")
@@ -409,7 +417,7 @@ struct ContentView: View {
             loadingView
         } else if case .map = validatedSelection {
             VStack(spacing: 0) {
-                photoFilterControls
+                resultCountBar
                 matchingAlbumResults
                 PhotoMapView(photos: matchingPhotos) { photo in
                     viewModel.selectedPhoto = photo
@@ -418,7 +426,7 @@ struct ContentView: View {
             .navigationTitle(detailTitle)
         } else if hasSearchQuery {
             VStack(spacing: 0) {
-                photoFilterControls
+                resultCountBar
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         matchingAlbumResults
@@ -444,7 +452,7 @@ struct ContentView: View {
             .navigationTitle("Search Results")
         } else {
             VStack(spacing: 0) {
-                photoFilterControls
+                resultCountBar
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         matchingAlbumResults
@@ -555,94 +563,100 @@ struct ContentView: View {
         }
     }
 
-    private var photoFilterControls: some View {
-        HStack(spacing: 10) {
-            Menu {
-                Picker("Media Type", selection: $mediaFilter) {
-                    ForEach(PhotoMediaFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
+    private var mediaFilterMenu: some View {
+        Menu {
+            ForEach(PhotoMediaFilter.allCases) { filter in
+                Button {
+                    mediaFilter = filter
+                } label: {
+                    if mediaFilter == filter {
+                        Label(filter.title, systemImage: "checkmark")
+                    } else {
+                        Text(filter.title)
                     }
                 }
+            }
+            if hasActiveFilters {
                 Divider()
-                Toggle("Favorites only", isOn: $favoritesOnly)
-                Toggle("Has GPS location", isOn: $locationOnly)
-            } label: {
-                Label("Filters", systemImage: hasActiveFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                Button("Clear Search and Filters", systemImage: "xmark.circle", action: clearPhotoFilters)
             }
-            .help("Filter by media type, favorites, and location")
+        } label: {
+            Label(
+                mediaFilter == .all ? "Media" : mediaFilter.title,
+                systemImage: mediaFilter == .all ? "photo.on.rectangle.angled" : "line.3.horizontal.decrease.circle.fill"
+            )
+        }
+        .help("Filter by photos or videos")
+    }
 
-            Button {
-                dateFilterPresented.toggle()
-            } label: {
-                Label(dateFilterEnabled ? "Date Range" : "Dates", systemImage: "calendar")
-            }
-            .popover(isPresented: $dateFilterPresented, arrowEdge: .top) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Filter by Capture Date")
-                        .font(.headline)
+    private var dateFilterButton: some View {
+        Button {
+            dateFilterPresented.toggle()
+        } label: {
+            Label("Dates", systemImage: dateFilterEnabled ? "calendar.badge.clock" : "calendar")
+        }
+        .popover(isPresented: $dateFilterPresented, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Filter by Capture Date")
+                    .font(.headline)
 
-                    Toggle(
-                        "Limit to date range",
-                        isOn: Binding(
-                            get: { dateFilterEnabled },
-                            set: setDateFilterEnabled
-                        )
+                Toggle(
+                    "Limit to date range",
+                    isOn: Binding(
+                        get: { dateFilterEnabled },
+                        set: setDateFilterEnabled
                     )
+                )
 
-                    DatePicker(
-                        "From",
-                        selection: Binding(
-                            get: { dateFilterStart },
-                            set: {
-                                dateFilterStart = $0
-                                dateFilterFollowsTimelineSelection = false
-                            }
-                        ),
-                        in: ...dateFilterEnd,
-                        displayedComponents: .date
-                    )
-                    .disabled(!dateFilterEnabled)
-
-                    DatePicker(
-                        "Through",
-                        selection: Binding(
-                            get: { dateFilterEnd },
-                            set: {
-                                dateFilterEnd = $0
-                                dateFilterFollowsTimelineSelection = false
-                            }
-                        ),
-                        in: dateFilterStart...,
-                        displayedComponents: .date
-                    )
-                    .disabled(!dateFilterEnabled)
-
-                    if dateFilterEnabled {
-                        Button("Clear Date Filter") {
-                            dateFilterEnabled = false
+                DatePicker(
+                    "From",
+                    selection: Binding(
+                        get: { dateFilterStart },
+                        set: {
+                            dateFilterStart = $0
                             dateFilterFollowsTimelineSelection = false
                         }
+                    ),
+                    in: ...dateFilterEnd,
+                    displayedComponents: .date
+                )
+                .disabled(!dateFilterEnabled)
+
+                DatePicker(
+                    "Through",
+                    selection: Binding(
+                        get: { dateFilterEnd },
+                        set: {
+                            dateFilterEnd = $0
+                            dateFilterFollowsTimelineSelection = false
+                        }
+                    ),
+                    in: dateFilterStart...,
+                    displayedComponents: .date
+                )
+                .disabled(!dateFilterEnabled)
+
+                if dateFilterEnabled {
+                    Button("Clear Date Filter") {
+                        dateFilterEnabled = false
+                        dateFilterFollowsTimelineSelection = false
                     }
                 }
-                .padding(16)
-                .frame(width: 300)
             }
-            .help("Limit photos to a capture date range")
+            .padding(12)
+            .frame(width: 280, alignment: .leading)
+        }
+        .help("Limit photos to a capture date range")
+    }
 
-            if hasActiveFilters {
-                Button("Clear") {
-                    clearPhotoFilters()
-                }
-                .buttonStyle(.borderless)
-                .help("Clear search and filters")
-            }
-
+    private var resultCountBar: some View {
+        HStack {
             Spacer()
-
             if hasSearchQuery {
                 Text(searchResultSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
             } else {
                 Text("\(matchingPhotos.count) of \(selectedScopePhotos.count) items")
                     .font(.caption)
@@ -651,7 +665,7 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
-        .padding(.vertical, 10)
+        .padding(.vertical, 6)
     }
 
     private var selectedScopePhotos: [Photo] {
@@ -689,8 +703,8 @@ struct ContentView: View {
             searchText: searchText,
             mediaType: mediaFilter,
             favoritePaths: viewModel.favoritePaths,
-            favoritesOnly: favoritesOnly,
-            locationOnly: locationOnly,
+            favoritesOnly: false,
+            locationOnly: false,
             dateRange: activeDateRange
         )
     }
@@ -756,8 +770,6 @@ struct ContentView: View {
     private var hasActiveFilters: Bool {
         hasSearchQuery
             || mediaFilter != .all
-            || favoritesOnly
-            || locationOnly
             || dateFilterEnabled
     }
 
@@ -785,8 +797,6 @@ struct ContentView: View {
     private func clearPhotoFilters() {
         searchText = ""
         mediaFilter = .all
-        favoritesOnly = false
-        locationOnly = false
         dateFilterEnabled = false
         dateFilterFollowsTimelineSelection = false
     }

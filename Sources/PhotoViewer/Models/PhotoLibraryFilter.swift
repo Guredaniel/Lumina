@@ -20,15 +20,12 @@ enum PhotoLibraryFilter {
     static func mediaCountLabel(for photos: [Photo]) -> String {
         let videoCount = photos.filter(\.isVideo).count
         let photoCount = photos.count - videoCount
+        let photoLabel = "\(photoCount) photo\(photoCount == 1 ? "" : "s")"
+        let videoLabel = "\(videoCount) video\(videoCount == 1 ? "" : "s")"
 
-        switch (photoCount, videoCount) {
-        case (_, 0):
-            return "\(photoCount) photo\(photoCount == 1 ? "" : "s")"
-        case (0, _):
-            return "\(videoCount) video\(videoCount == 1 ? "" : "s")"
-        default:
-            return "\(photoCount) photos · \(videoCount) videos"
-        }
+        if videoCount == 0 { return photoLabel }
+        if photoCount == 0 { return videoLabel }
+        return "\(photoLabel) · \(videoLabel)"
     }
 
     static func matchingAlbums(_ albums: [TripAlbum], searchText: String) -> [TripAlbum] {

@@ -7,7 +7,7 @@ Lumina is a native macOS photo browser built with SwiftUI. It scans local photo 
 - Scan selected folders recursively for photos and supported videos
 - Organize photos by capture month and year, with file-date fallback
 - Browse by source folder, year, month, favorites, or map
-- Search photo filenames and album titles across the library, and filter results by capture date, media type, favorites, and GPS availability
+- Search photo filenames and album titles across the library, and filter results by capture date and media type
 - View geotagged photos on MapKit using the same search and filters
 - Preview full-resolution images with EXIF metadata and navigation controls
 - Play looping slideshows with configurable intervals
@@ -51,7 +51,7 @@ The executable is available in the SwiftPM build directory as `Lumina`.
 
 1. Launch Lumina and open **Settings > Directories** to add photo folders.
 2. Use **All Photos**, **Favorites**, **Sources**, or the timeline sidebar to browse the library.
-3. Use the toolbar search field to search photo filenames and album titles across the library. Results are grouped into **Albums** and **Photos**; select an album result to open it. Use **Filters** to narrow by photos/videos, favorites, or GPS location, and **Dates** to set an inclusive capture-date range. Selecting a timeline month or year automatically sets the date range to that period; returning to **All Photos** clears that automatic range. Manually chosen date ranges remain active.
+3. Use the toolbar search field to search photo filenames and album titles across the library. Results are grouped into **Albums** and **Photos**; select an album result to open it. Use **Media** to show all media, photos, or videos, and **Dates** to set an inclusive capture-date range. Selecting a timeline month or year automatically sets the date range to that period; returning to **All Photos** clears that automatic range. Manually chosen date ranges remain active.
 4. Open the **Map** view to explore geotagged photos; search and library filters apply there too.
 5. Select a thumbnail to open the full preview, view metadata, navigate photos, or start a slideshow.
 6. Use the photo context menu or preview controls to favorite, add to an album, or delete photos.
