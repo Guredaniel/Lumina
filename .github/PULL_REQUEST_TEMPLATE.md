@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- What does this pull request change, and why? -->
+<!-- Explain what this pull request changes and why. Link related issues, if any. -->
 
 ## Changes
 
@@ -9,9 +9,9 @@
 ## Validation
 
 - [ ] `swift test` passes
-- [ ] Relevant behavior was manually checked
+- [ ] Relevant behavior was manually checked, or manual testing is not applicable
 - [ ] User-facing documentation was updated, if needed
 
 ## Privacy
 
-- [ ] No personal photos, unredacted file paths, GPS coordinates, or secrets are included in screenshots, logs, or test fixtures
+- [ ] Screenshots, logs, and test fixtures contain no personal photos, unredacted file paths, GPS coordinates, or secrets

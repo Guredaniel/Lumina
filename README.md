@@ -195,7 +195,6 @@ When location lookup is enabled, Lumina may send photo GPS coordinates to Apple'
 
 ## License
 
-A license is not currently declared in the repository. Do not redistribute Lumina until the project owner adds and confirms a license.
 
 ## Support
 
