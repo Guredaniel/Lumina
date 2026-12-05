@@ -1,20 +1,26 @@
 name: Feature request
-description: Suggest an improvement for Lumina
+description: Suggest a feature or improvement for Lumina
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please describe the workflow and outcome you want. Do not attach
+        personal photos or include full file paths, GPS coordinates, or other
+        identifying photo metadata.
   - type: textarea
     id: problem
     attributes:
       label: What problem would this solve?
-      description: Describe the workflow or limitation behind the request.
+      description: Describe the workflow, user need, or limitation behind the request.
     validations:
       required: true
   - type: textarea
     id: solution
     attributes:
       label: What would you like to happen?
-      description: Describe the behavior or capability you have in mind.
+      description: Describe the behavior or capability you would find useful.
     validations:
       required: true
   - type: textarea

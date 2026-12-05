@@ -1,26 +1,26 @@
 name: Bug report
-description: Report a problem with Lumina
+description: Report a reproducible problem with Lumina
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: >-
-        Please do not attach personal photos or include full file paths, GPS
-        coordinates, or other identifying photo metadata. Review and redact
-        logs before posting.
+        Protect your privacy: do not attach personal photos or include full
+        file paths, GPS coordinates, or identifying photo metadata. Use
+        sample images and redact logs before posting.
   - type: textarea
     id: description
     attributes:
       label: What happened?
-      description: Describe the problem and what you were doing.
+      description: Describe the problem and the Lumina feature involved.
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce
-      description: List the steps using example folders or non-private test images.
+      description: List the steps using a sample folder or non-private test images.
       placeholder: |
         1. Open Lumina
         2. Add a folder containing test images
@@ -33,16 +33,26 @@ body:
       label: Expected behavior
     validations:
       required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happened?
+    validations:
+      required: true
   - type: input
     id: app-version
     attributes:
       label: Lumina version
-      placeholder: "1.4"
+      placeholder: "1.7"
+    validations:
+      required: true
   - type: input
     id: macos-version
     attributes:
       label: macOS version
       placeholder: "27.0"
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
