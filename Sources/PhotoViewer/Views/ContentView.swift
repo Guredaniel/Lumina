@@ -15,6 +15,7 @@ enum SidebarSelection: Hashable {
 
 struct ContentView: View {
     @ObservedObject var viewModel: PhotoViewModel
+    @ObservedObject private var appSettings = AppSettings.shared
     @State private var selection: SidebarSelection? = .allPhotos
     @State private var searchText = ""
     @State private var mediaFilter = PhotoMediaFilter.all
@@ -93,6 +94,7 @@ struct ContentView: View {
                 }
         }
         .frame(minWidth: 800, minHeight: 600)
+        .preferredColorScheme(appSettings.appearance.colorScheme)
         .searchable(text: $searchText, placement: .toolbar, prompt: "Search photos and albums")
         .overlay { previewOverlay }
         .overlay(alignment: .bottom) { undoRemovalBanner }
@@ -319,14 +321,14 @@ struct ContentView: View {
     private var timelineSection: some View {
         if let source = activeSource {
             let years = groupedYears(for: source)
-            let yearKeys = years.keys.sorted(by: >)
+            let yearKeys = appSettings.photoSortOrder.sort(Array(years.keys))
             if !yearKeys.isEmpty {
                 ForEach(yearKeys, id: \.self) { year in
                     Section(header: Text(String(year))) {
                         Label("All \(String(year))", systemImage: "photo.stack")
                             .tag(SidebarSelection.sourceYear(source, year))
                         if let monthsInYear = years[year] {
-                            ForEach(monthsInYear) { month in
+                            ForEach(appSettings.photoSortOrder.sort(monthsInYear)) { month in
                                 Label(month.monthString, systemImage: "calendar")
                                     .tag(SidebarSelection.sourceMonth(source, month.id))
                             }
@@ -334,14 +336,15 @@ struct ContentView: View {
                     }
                 }
             }
-        } else if !viewModel.sortedYears.isEmpty {
-            ForEach(viewModel.sortedYears, id: \.self) { year in
+        } else if !viewModel.groupedYears.isEmpty {
+            let years = appSettings.photoSortOrder.sort(Array(viewModel.groupedYears.keys))
+            ForEach(years, id: \.self) { year in
                 Section(header: Text(String(year))) {
                     Label("All \(String(year))", systemImage: "photo.stack")
                         .tag(SidebarSelection.year(year))
                     
                     if let monthsInYear = viewModel.groupedYears[year] {
-                        ForEach(monthsInYear) { month in
+                        ForEach(appSettings.photoSortOrder.sort(monthsInYear)) { month in
                             Label(month.monthString, systemImage: "calendar")
                                 .tag(SidebarSelection.month(month.id))
                         }
@@ -701,7 +704,7 @@ struct ContentView: View {
     }
 
     private func filteredPhotos(_ photos: [Photo]) -> [Photo] {
-        PhotoLibraryFilter.filter(
+        appSettings.photoSortOrder.sort(PhotoLibraryFilter.filter(
             photos,
             searchText: searchText,
             mediaType: mediaFilter,
@@ -709,7 +712,7 @@ struct ContentView: View {
             favoritesOnly: false,
             locationOnly: false,
             dateRange: activeDateRange
-        )
+        ))
     }
 
     private var matchingAlbums: [TripAlbum] {
@@ -777,7 +780,7 @@ struct ContentView: View {
     }
 
     private func filteredMonths(_ months: [PhotoMonth]) -> [PhotoMonth] {
-        months.compactMap(filteredMonth)
+        appSettings.photoSortOrder.sort(months.compactMap(filteredMonth))
     }
 
     private func filteredMonth(_ month: PhotoMonth) -> PhotoMonth? {
@@ -1031,13 +1034,14 @@ struct ContentView: View {
     }
 
     private func photoMonths(for directory: URL) -> [PhotoMonth] {
-        viewModel.photoMonths.compactMap { month in
+        let months: [PhotoMonth] = viewModel.photoMonths.compactMap { month -> PhotoMonth? in
             let filteredPhotos = month.photos.filter { photo in
                 photo.url.standardizedFileURL.path.hasPrefix(directory.standardizedFileURL.path)
             }
             guard !filteredPhotos.isEmpty else { return nil }
             return PhotoMonth(year: month.year, month: month.month, photos: filteredPhotos)
         }
+        return appSettings.photoSortOrder.sort(months)
     }
 
     private func groupedYears(for directory: URL) -> [Int: [PhotoMonth]] {

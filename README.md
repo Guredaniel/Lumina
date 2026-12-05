@@ -18,7 +18,7 @@ Lumina is a native macOS photo browser built with SwiftUI. It scans local photo 
 - Select multiple photos for batch favorite, album, and deletion operations
 - Cache thumbnails in memory and on disk for fast revisits
 - Persist photo metadata, favorites, trip data, and location lookups locally
-- Configure appearance, slideshow, Live Photo, trip, directory, storage, and privacy settings
+- Choose System, Light, or Dark appearance and configure slideshow, Live Photo, trip, directory, storage, and privacy settings
 
 The Map view uses Apple MapKit. Reverse geocoding can contact Apple's location services unless it is disabled in Privacy settings.
 
@@ -55,7 +55,7 @@ The executable is available in the SwiftPM build directory as `Lumina`.
 4. Open the **Map** view to explore geotagged photos; search and library filters apply there too.
 5. Select a thumbnail to open the full preview, view metadata, navigate photos, or start a slideshow.
 6. Use the photo context menu or preview controls to favorite, add to an album, or delete photos.
-7. Use Settings to adjust grid density, slideshow interval, Live Photo playback, trip detection, cache storage, and location privacy.
+7. Use Settings to adjust grid density, photo sort order, slideshow interval, Live Photo playback, trip detection, cache storage, and location privacy.
 
 Lumina refreshes the source folders from the sidebar refresh action or **View > Refresh Library**.
 

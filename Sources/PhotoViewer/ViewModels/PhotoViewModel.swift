@@ -19,7 +19,6 @@ class PhotoViewModel: ObservableObject {
     
     // Optimized Derived Data
     @Published var groupedYears: [Int: [PhotoMonth]] = [:]
-    @Published var sortedYears: [Int] = []
     @Published var favoritePhotos: [Photo] = []
     @Published var allPhotosFlat: [Photo] = []
     @Published var tripAlbums: [TripAlbum] = []
@@ -211,7 +210,6 @@ class PhotoViewModel: ObservableObject {
         
         self.allPhotosFlat = months.flatMap { $0.photos }
         self.groupedYears = Dictionary(grouping: months, by: { $0.year })
-        self.sortedYears = groupedYears.keys.sorted(by: >)
         self.favoritePhotos = allPhotosFlat.filter { paths.contains($0.url.path) }
     }
 
@@ -351,7 +349,7 @@ class PhotoViewModel: ObservableObject {
     }
 
     var selectedPhotos: [Photo] {
-        allPhotosFlat.filter { selectedPhotoPaths.contains($0.url.path) }
+        photosInSortOrder.filter { selectedPhotoPaths.contains($0.url.path) }
     }
 
     func beginPhotoSelection() {
@@ -359,13 +357,14 @@ class PhotoViewModel: ObservableObject {
     }
 
     func togglePhotoSelection(_ photo: Photo, extendSelection: Bool) {
+        let photos = photosInSortOrder
         if extendSelection,
               let anchorPath = selectionAnchorPath,
-           let startIndex = allPhotosFlat.firstIndex(where: { $0.url.path == anchorPath }),
-           let endIndex = allPhotosFlat.firstIndex(where: { $0.url.path == photo.url.path }) {
+           let startIndex = photos.firstIndex(where: { $0.url.path == anchorPath }),
+           let endIndex = photos.firstIndex(where: { $0.url.path == photo.url.path }) {
             let range = startIndex <= endIndex ? startIndex...endIndex : endIndex...startIndex
             for index in range {
-                selectedPhotoPaths.insert(allPhotosFlat[index].url.path)
+                selectedPhotoPaths.insert(photos[index].url.path)
             }
             return
         }
@@ -671,7 +670,7 @@ class PhotoViewModel: ObservableObject {
     // MARK: - Photo Navigation
     
     func getPhotosInMonth(_ month: PhotoMonth) -> [Photo] {
-        return month.photos
+        AppSettings.shared.photoSortOrder.sort(month.photos)
     }
     
     func photoMonth(withID id: String) -> PhotoMonth? {
@@ -680,7 +679,7 @@ class PhotoViewModel: ObservableObject {
     }
     
     func nextPhoto(after photo: Photo, looping: Bool = false) -> Photo? {
-        let all = allPhotosFlat
+        let all = photosInSortOrder
         guard let index = all.firstIndex(where: { $0.url == photo.url }) else { return nil }
         if index < all.count - 1 {
             return all[index + 1]
@@ -689,9 +688,13 @@ class PhotoViewModel: ObservableObject {
     }
     
     func previousPhoto(before photo: Photo) -> Photo? {
-        let all = allPhotosFlat
+        let all = photosInSortOrder
         guard let index = all.firstIndex(where: { $0.url == photo.url }) else { return nil }
         return index > 0 ? all[index - 1] : nil
+    }
+
+    private var photosInSortOrder: [Photo] {
+        AppSettings.shared.photoSortOrder.sort(allPhotosFlat)
     }
     
     // MARK: - Photo Management

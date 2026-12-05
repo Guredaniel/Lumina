@@ -16,6 +16,42 @@ enum PhotoMediaFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum PhotoSortOrder: String, CaseIterable, Identifiable, Hashable {
+    case newestFirst
+    case oldestFirst
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .newestFirst: "Newest First"
+        case .oldestFirst: "Oldest First"
+        }
+    }
+
+    func sort(_ photos: [Photo]) -> [Photo] {
+        photos.sorted { lhs, rhs in
+            if lhs.date != rhs.date {
+                return self == .newestFirst ? lhs.date > rhs.date : lhs.date < rhs.date
+            }
+            return lhs.url.path < rhs.url.path
+        }
+    }
+
+    func sort(_ months: [PhotoMonth]) -> [PhotoMonth] {
+        months.sorted { lhs, rhs in
+            if lhs.year != rhs.year {
+                return self == .newestFirst ? lhs.year > rhs.year : lhs.year < rhs.year
+            }
+            return self == .newestFirst ? lhs.month > rhs.month : lhs.month < rhs.month
+        }
+    }
+
+    func sort(_ years: [Int]) -> [Int] {
+        years.sorted { self == .newestFirst ? $0 > $1 : $0 < $1 }
+    }
+}
+
 enum PhotoLibraryFilter {
     static func mediaCountLabel(for photos: [Photo]) -> String {
         let videoCount = photos.filter(\.isVideo).count

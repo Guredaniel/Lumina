@@ -56,7 +56,8 @@ struct SettingsView: View {
             selectedSettingsContent
         }
         .toolbar(.hidden)
-        .frame(minWidth: 720, minHeight: 520)
+        .frame(minWidth: 720, minHeight: 570)
+        .preferredColorScheme(appSettings.appearance.colorScheme)
         .sheet(isPresented: $showingRestoreTrips) {
             restoreTripsSheet
         }
@@ -115,6 +116,11 @@ struct SettingsView: View {
     private var generalSettings: some View {
         Form {
             Section("Appearance") {
+                Picker("Color scheme", selection: $appSettings.appearance) {
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(appearance.title).tag(appearance)
+                    }
+                }
                 Picker("Grid size", selection: $appSettings.gridColumns) {
                     Text("Automatic").tag(0)
                     Text("Large").tag(3)
@@ -123,6 +129,14 @@ struct SettingsView: View {
                     Text("Compact").tag(8)
                 }
                 Toggle("Show filenames below photos", isOn: $appSettings.showFilenames)
+            }
+
+            Section("Library") {
+                Picker("Sort order", selection: $appSettings.photoSortOrder) {
+                    ForEach(PhotoSortOrder.allCases) { order in
+                        Text(order.title).tag(order)
+                    }
+                }
             }
 
             Section("Slideshow") {

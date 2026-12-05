@@ -1,5 +1,30 @@
 import Foundation
 import Combine
+import SwiftUI
+
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
 
 /// Centralized observable settings model for the PhotoViewer application.
 /// Provides a single source of truth for all user preferences and application state.
@@ -11,6 +36,18 @@ class AppSettings: ObservableObject {
     @Published var gridColumns: Int {
         didSet {
             UserDefaults.standard.set(gridColumns, forKey: AppConstants.UserDefaultsKeys.gridColumns)
+        }
+    }
+
+    @Published var photoSortOrder: PhotoSortOrder {
+        didSet {
+            UserDefaults.standard.set(photoSortOrder.rawValue, forKey: AppConstants.UserDefaultsKeys.photoSortOrder)
+        }
+    }
+
+    @Published var appearance: AppAppearance {
+        didSet {
+            UserDefaults.standard.set(appearance.rawValue, forKey: AppConstants.UserDefaultsKeys.appearance)
         }
     }
     
@@ -90,6 +127,10 @@ class AppSettings: ObservableObject {
         let defaults = UserDefaults.standard
         
         self.gridColumns = defaults.object(forKey: AppConstants.UserDefaultsKeys.gridColumns) as? Int ?? AppConstants.GridDisplay.defaultColumns
+        self.photoSortOrder = defaults.string(forKey: AppConstants.UserDefaultsKeys.photoSortOrder)
+            .flatMap(PhotoSortOrder.init(rawValue:)) ?? .newestFirst
+        self.appearance = defaults.string(forKey: AppConstants.UserDefaultsKeys.appearance)
+            .flatMap(AppAppearance.init(rawValue:)) ?? .system
         self.showFilenames = defaults.bool(forKey: AppConstants.UserDefaultsKeys.showFilenames)
         let savedSlideshowInterval = defaults.object(forKey: AppConstants.UserDefaultsKeys.slideshowDefaultInterval) as? Int
         self.slideshowDefaultInterval = savedSlideshowInterval.flatMap { interval in
@@ -108,6 +149,8 @@ class AppSettings: ObservableObject {
     // MARK: - Reset to Defaults
     func resetToDefaults() {
         gridColumns = AppConstants.GridDisplay.defaultColumns
+        photoSortOrder = .newestFirst
+        appearance = .system
         showFilenames = false
         slideshowDefaultInterval = AppConstants.Slideshow.defaultInterval
         enableLivePhotos = true

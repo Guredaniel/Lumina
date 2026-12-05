@@ -77,6 +77,37 @@ final class AlbumAndBatchOperationsTests: XCTestCase {
         XCTAssertEqual(settings.slideshowDefaultInterval, AppConstants.Slideshow.defaultInterval)
     }
 
+    func testPhotoSortOrderPersistsAndResetsToNewestFirst() {
+        let settings = AppSettings.shared
+        settings.photoSortOrder = .oldestFirst
+
+        XCTAssertEqual(
+            UserDefaults.standard.string(forKey: AppConstants.UserDefaultsKeys.photoSortOrder),
+            PhotoSortOrder.oldestFirst.rawValue
+        )
+
+        settings.resetToDefaults()
+
+        XCTAssertEqual(settings.photoSortOrder, .newestFirst)
+    }
+
+    func testAppearancePersistsAndResetsToSystem() {
+        let settings = AppSettings.shared
+        settings.appearance = .dark
+
+        XCTAssertEqual(
+            UserDefaults.standard.string(forKey: AppConstants.UserDefaultsKeys.appearance),
+            AppAppearance.dark.rawValue
+        )
+
+        settings.resetToDefaults()
+
+        XCTAssertEqual(settings.appearance, .system)
+        XCTAssertNil(AppAppearance.system.colorScheme)
+        XCTAssertEqual(AppAppearance.light.colorScheme, .light)
+        XCTAssertEqual(AppAppearance.dark.colorScheme, .dark)
+    }
+
     func testDiskCacheSizeReturnsNonNegative() {
         let size = ThumbnailCacheManager.shared.diskCacheSize()
         XCTAssertGreaterThanOrEqual(size, 0)

@@ -5,9 +5,10 @@ import XCTest
 @MainActor
 final class PhotoNavigationTests: XCTestCase {
     func testNextAndPreviousPhotoFollowLibraryOrderAcrossMonths() {
+        AppSettings.shared.photoSortOrder = .newestFirst
         let viewModel = PhotoViewModel()
-        let newestMonthPhotos = makePhotos(prefix: "newest", count: 2)
-        let previousMonthPhotos = makePhotos(prefix: "previous", count: 2)
+        let newestMonthPhotos = makePhotos(prefix: "newest", count: 2, startingAt: 4)
+        let previousMonthPhotos = makePhotos(prefix: "previous", count: 2, startingAt: 2)
         viewModel.photoMonths = [
             PhotoMonth(year: 2026, month: 10, photos: newestMonthPhotos),
             PhotoMonth(year: 2026, month: 9, photos: previousMonthPhotos)
@@ -19,7 +20,19 @@ final class PhotoNavigationTests: XCTestCase {
         XCTAssertNil(viewModel.previousPhoto(before: newestMonthPhotos[0]))
     }
 
+    func testPhotoNavigationFollowsOldestFirstPreference() {
+        AppSettings.shared.photoSortOrder = .oldestFirst
+        defer { AppSettings.shared.photoSortOrder = .newestFirst }
+        let viewModel = PhotoViewModel()
+        let photos = makePhotos(prefix: "ordered", count: 3)
+        viewModel.photoMonths = [PhotoMonth(year: 2026, month: 10, photos: photos)]
+
+        XCTAssertEqual(viewModel.nextPhoto(after: photos[2]), photos[1])
+        XCTAssertEqual(viewModel.previousPhoto(before: photos[1]), photos[2])
+    }
+
     func testLoopingNextPhotoReturnsFirstPhotoAfterLast() {
+        AppSettings.shared.photoSortOrder = .newestFirst
         let viewModel = PhotoViewModel()
         let photos = makePhotos(prefix: "loop", count: 3)
         viewModel.photoMonths = [PhotoMonth(year: 2026, month: 10, photos: photos)]
@@ -30,6 +43,7 @@ final class PhotoNavigationTests: XCTestCase {
     }
 
     func testLoopingNextPhotoDoesNotRestartForUnknownPhoto() {
+        AppSettings.shared.photoSortOrder = .newestFirst
         let viewModel = PhotoViewModel()
         let photos = makePhotos(prefix: "known", count: 2)
         viewModel.photoMonths = [PhotoMonth(year: 2026, month: 10, photos: photos)]
@@ -76,11 +90,11 @@ final class PhotoNavigationTests: XCTestCase {
         return try XCTUnwrap(Calendar.current.date(from: components))
     }
 
-    private func makePhotos(prefix: String, count: Int) -> [Photo] {
+    private func makePhotos(prefix: String, count: Int, startingAt start: TimeInterval = 10) -> [Photo] {
         (0..<count).map { index in
             Photo(
                 url: URL(fileURLWithPath: "/tmp/\(prefix)-\(index)-\(UUID().uuidString).jpg"),
-                date: Date(timeIntervalSince1970: TimeInterval(index))
+                date: Date(timeIntervalSince1970: start - TimeInterval(index))
             )
         }
     }

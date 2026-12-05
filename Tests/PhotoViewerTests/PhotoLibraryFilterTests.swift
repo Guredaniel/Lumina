@@ -38,6 +38,29 @@ final class PhotoLibraryFilterTests: XCTestCase {
         XCTAssertEqual(filter([image, video], mediaType: .videos), [video])
     }
 
+    func testPhotoSortOrderUsesCaptureDateAndStablePathTies() {
+        let earlier = Photo(url: URL(fileURLWithPath: "/tmp/earlier.jpg"), date: Date(timeIntervalSince1970: 1))
+        let laterB = Photo(url: URL(fileURLWithPath: "/tmp/b.jpg"), date: Date(timeIntervalSince1970: 2))
+        let laterA = Photo(url: URL(fileURLWithPath: "/tmp/a.jpg"), date: Date(timeIntervalSince1970: 2))
+
+        XCTAssertEqual(PhotoSortOrder.newestFirst.sort([earlier, laterB, laterA]), [laterA, laterB, earlier])
+        XCTAssertEqual(PhotoSortOrder.oldestFirst.sort([laterA, earlier, laterB]), [earlier, laterA, laterB])
+    }
+
+    func testPhotoSortOrderCanOrderTimelineMonthsAndYears() {
+        let months = [
+            PhotoMonth(year: 2025, month: 1, photos: []),
+            PhotoMonth(year: 2024, month: 12, photos: []),
+            PhotoMonth(year: 2025, month: 3, photos: [])
+        ]
+
+        XCTAssertEqual(
+            PhotoSortOrder.oldestFirst.sort(months).map(\.id),
+            ["2024-12", "2025-1", "2025-3"]
+        )
+        XCTAssertEqual(PhotoSortOrder.oldestFirst.sort([2025, 2023, 2024]), [2023, 2024, 2025])
+    }
+
     func testMediaCountLabelIncludesSeparatePhotoAndVideoCounts() {
         let image = makePhoto(filename: "image.jpg")
         let video = makePhoto(filename: "clip.mov", isVideo: true)

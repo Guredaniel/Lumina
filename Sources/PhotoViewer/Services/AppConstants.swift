@@ -9,6 +9,8 @@ enum AppConstants {
         static let photoDirectories = "photoDirectories"
         static let lastPhotoDirectory = "lastPhotoDirectory" // Legacy key for migration
         static let gridColumns = "gridColumns"
+        static let photoSortOrder = "photoSortOrder"
+        static let appearance = "appearance"
         static let showFilenames = "showFilenames"
         static let slideshowDefaultInterval = "slideshowDefaultInterval"
         static let enableLivePhotos = "enableLivePhotos"
