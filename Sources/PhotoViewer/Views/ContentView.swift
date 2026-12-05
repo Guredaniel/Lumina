@@ -417,16 +417,15 @@ struct ContentView: View {
             loadingView
         } else if case .map = validatedSelection {
             VStack(spacing: 0) {
-                resultCountBar
                 matchingAlbumResults
                 PhotoMapView(photos: matchingPhotos) { photo in
                     viewModel.selectedPhoto = photo
                 }
+                resultCountBar
             }
             .navigationTitle(detailTitle)
         } else if hasSearchQuery {
             VStack(spacing: 0) {
-                resultCountBar
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         matchingAlbumResults
@@ -444,15 +443,15 @@ struct ContentView: View {
                         noMatchingPhotosView
                     }
                 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                selectionBubble
-                    .padding(20)
+                .overlay(alignment: .bottomTrailing) {
+                    selectionBubble
+                        .padding(20)
+                }
+                resultCountBar
             }
             .navigationTitle("Search Results")
         } else {
             VStack(spacing: 0) {
-                resultCountBar
                 ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         matchingAlbumResults
@@ -553,10 +552,11 @@ struct ContentView: View {
                         noMatchingPhotosView
                     }
                 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                selectionBubble
-                    .padding(20)
+                .overlay(alignment: .bottomTrailing) {
+                    selectionBubble
+                        .padding(20)
+                }
+                resultCountBar
             }
             .navigationTitle(detailTitle)
             .navigationSubtitle(detailSubtitle)
@@ -651,7 +651,6 @@ struct ContentView: View {
 
     private var resultCountBar: some View {
         HStack {
-            Spacer()
             if hasSearchQuery {
                 Text(searchResultSummary)
                     .font(.caption)
@@ -663,9 +662,13 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
+            Spacer()
         }
         .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
+        .background(alignment: .top) {
+            Divider()
+        }
     }
 
     private var selectedScopePhotos: [Photo] {

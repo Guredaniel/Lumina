@@ -2,12 +2,35 @@ import SwiftUI
 
 // MARK: - Settings Tab Enum
 
-private enum SettingsTab: String, CaseIterable {
+private enum SettingsTab: String, CaseIterable, Hashable {
     case general     = "general"
     case trips       = "trips"
     case directories = "directories"
     case storage     = "storage"
     case privacy     = "privacy"
+
+    static let primaryTabs: [SettingsTab] = [.general, .trips, .directories]
+    static let systemTabs: [SettingsTab] = [.storage, .privacy]
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .trips: "Trips"
+        case .directories: "Directories"
+        case .storage: "Storage"
+        case .privacy: "Privacy"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape"
+        case .trips: "airplane"
+        case .directories: "folder"
+        case .storage: "internaldrive"
+        case .privacy: "hand.raised"
+        }
+    }
 }
 
 // MARK: - Root View
@@ -27,31 +50,13 @@ struct SettingsView: View {
     @State private var showingClearLocationCacheAlert = false
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("General", systemImage: "gearshape", value: SettingsTab.general.rawValue) {
-                generalSettings
-            }
-
-            Tab("Trips", systemImage: "airplane", value: SettingsTab.trips.rawValue) {
-                tripSettings
-            }
-
-            Tab("Directories", systemImage: "folder", value: SettingsTab.directories.rawValue) {
-                directorySettings
-            }
-
-            TabSection("System") {
-                Tab("Storage", systemImage: "internaldrive", value: SettingsTab.storage.rawValue) {
-                    storageSettings
-                }
-
-                Tab("Privacy", systemImage: "hand.raised", value: SettingsTab.privacy.rawValue) {
-                    privacySettings
-                }
-            }
+        NavigationSplitView {
+            settingsSidebar
+        } detail: {
+            selectedSettingsContent
         }
-        .tabViewStyle(.sidebarAdaptable)
-        .frame(minWidth: 620, minHeight: 460)
+        .toolbar(.hidden)
+        .frame(minWidth: 720, minHeight: 520)
         .sheet(isPresented: $showingRestoreTrips) {
             restoreTripsSheet
         }
@@ -60,6 +65,49 @@ struct SettingsView: View {
         .onChange(of: appSettings.tripLocationRadius)     { _ in viewModel.refreshTripAlbums() }
         .onChange(of: appSettings.tripMaximumTimeGap)     { _ in viewModel.refreshTripAlbums() }
         .onChange(of: appSettings.enableReverseGeocoding) { _ in viewModel.refreshTripAlbums() }
+    }
+
+    private var settingsSidebar: some View {
+        List(selection: selectedTabBinding) {
+            Section {
+                ForEach(SettingsTab.primaryTabs, id: \.self) { tab in
+                    Label(tab.title, systemImage: tab.systemImage)
+                        .tag(tab)
+                }
+            }
+
+            Section("System") {
+                ForEach(SettingsTab.systemTabs, id: \.self) { tab in
+                    Label(tab.title, systemImage: tab.systemImage)
+                        .tag(tab)
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationSplitViewColumnWidth(min: 170, ideal: 190)
+    }
+
+    @ViewBuilder
+    private var selectedSettingsContent: some View {
+        switch SettingsTab(rawValue: selectedTab) ?? .general {
+        case .general:
+            generalSettings
+        case .trips:
+            tripSettings
+        case .directories:
+            directorySettings
+        case .storage:
+            storageSettings
+        case .privacy:
+            privacySettings
+        }
+    }
+
+    private var selectedTabBinding: Binding<SettingsTab?> {
+        Binding(
+            get: { SettingsTab(rawValue: selectedTab) ?? .general },
+            set: { selectedTab = ($0 ?? .general).rawValue }
+        )
     }
 
     // MARK: - General
@@ -119,7 +167,7 @@ struct SettingsView: View {
                 LabeledContent("Location radius") {
                     HStack(spacing: 12) {
                         Slider(value: $appSettings.tripLocationRadius, in: 5...500, step: 5)
-                            .frame(maxWidth: 220)
+                            .frame(maxWidth: .infinity)
                         Text("\(Int(appSettings.tripLocationRadius)) km")
                             .monospacedDigit()
                             .frame(width: 56, alignment: .trailing)
@@ -130,7 +178,7 @@ struct SettingsView: View {
                 LabeledContent("Maximum time between photos") {
                     HStack(spacing: 12) {
                         Slider(value: $appSettings.tripMaximumTimeGap, in: 6...168, step: 6)
-                            .frame(maxWidth: 220)
+                            .frame(maxWidth: .infinity)
                         Text("\(Int(appSettings.tripMaximumTimeGap)) hr")
                             .monospacedDigit()
                             .frame(width: 56, alignment: .trailing)
@@ -161,7 +209,7 @@ struct SettingsView: View {
     private var directorySettings: some View {
         VStack(spacing: 0) {
             Form {
-                Section("Photo Library Folders") {
+                Section {
                     if viewModel.selectedDirectories.isEmpty {
                         Text("No folders added yet.")
                             .foregroundStyle(.secondary)
@@ -196,24 +244,24 @@ struct SettingsView: View {
                             .padding(.vertical, 3)
                         }
                     }
+                } header: {
+                    HStack {
+                        Text("Photo Library Folders")
+                        Spacer()
+                        Button {
+                            viewModel.addDirectory()
+                        } label: {
+                            Label("Add Folder…", systemImage: "plus")
+                        }
+                        .labelStyle(.iconOnly)
+                        .help("Add a photo library folder")
+                        .accessibilityLabel("Add Folder")
+                        .keyboardShortcut("o", modifiers: .command)
+                    }
                 }
             }
             .formStyle(.grouped)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            Divider()
-
-            HStack {
-                Spacer()
-                Button {
-                    viewModel.addDirectory()
-                } label: {
-                    Label("Add Folder…", systemImage: "plus")
-                }
-                .keyboardShortcut("o", modifiers: .command)
-            }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
         }
         .navigationTitle("Directories")
     }
