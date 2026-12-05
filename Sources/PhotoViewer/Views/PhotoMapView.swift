@@ -13,12 +13,9 @@ struct PhotoLocationGroup: Identifiable {
         var groupedPhotos: [CoordinateBucket: [Photo]] = [:]
 
         for photo in photos {
-            guard let latitude = photo.latitude,
-                  let longitude = photo.longitude,
-                  latitude.isFinite,
-                  longitude.isFinite,
-                  (-90...90).contains(latitude),
-                  (-180...180).contains(longitude) else {
+            guard photo.hasValidLocation,
+                  let latitude = photo.latitude,
+                  let longitude = photo.longitude else {
                 continue
             }
 
@@ -81,49 +78,36 @@ struct PhotoLocationGroup: Identifiable {
 
 struct PhotoMapView: View {
     let locations: [PhotoLocationGroup]
+    let hasInputPhotos: Bool
     let onSelectPhoto: (Photo) -> Void
 
     @State private var selectedLocationID: String?
     @State private var selectedPhotos: [Photo] = []
     @State private var selectionTitle = "Location Photos"
     @State private var selectedPhotoURL: URL?
-    @State private var dateFilterEnabled = false
-    @State private var dateFilterPresented = false
-    @State private var dateFilterStart: Date
-    @State private var dateFilterEnd: Date
 
     init(photos: [Photo], onSelectPhoto: @escaping (Photo) -> Void) {
-        let locations = PhotoLocationGroup.grouped(photos: photos)
-        let dates = locations.flatMap(\.photos).map(\.date)
-        self.locations = locations
+        self.locations = PhotoLocationGroup.grouped(photos: photos)
+        self.hasInputPhotos = !photos.isEmpty
         self.onSelectPhoto = onSelectPhoto
-        self._dateFilterStart = State(initialValue: dates.min() ?? .now)
-        self._dateFilterEnd = State(initialValue: dates.max() ?? .now)
     }
 
     var body: some View {
         Group {
             if locations.isEmpty {
                 ContentUnavailableView(
-                    "No Photos with Locations",
+                    hasInputPhotos ? "No Photos with Locations" : "No Matching Photos",
                     systemImage: "map",
-                    description: Text("Photos appear here when they include GPS location metadata.")
+                    description: Text(
+                        hasInputPhotos
+                            ? "Photos appear here when they include GPS location metadata."
+                            : "Try changing your search or filters."
+                    )
                 )
-            } else if displayedLocations.isEmpty {
-                ContentUnavailableView {
-                    Label("No Photos in This Date Range", systemImage: "calendar.badge.exclamationmark")
-                } description: {
-                    Text("Choose a wider date range or show all dates.")
-                } actions: {
-                    Button("Show All Dates") {
-                        dateFilterEnabled = false
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
             } else {
                 HStack(spacing: 0) {
                     ClusteredPhotoMap(
-                        locations: displayedLocations,
+                        locations: locations,
                         selectedLocationID: $selectedLocationID,
                         onSelectLocation: selectLocation,
                         onSelectCluster: selectCluster,
@@ -138,82 +122,8 @@ struct PhotoMapView: View {
                 }
             }
         }
-        .overlay(alignment: .topLeading) {
-            if !locations.isEmpty {
-                dateFilterControl
-                    .padding(12)
-            }
-        }
-        .onChange(of: dateFilterEnabled) { _ in clearSelection() }
-        .onChange(of: dateFilterStart) { _ in clearSelection() }
-        .onChange(of: dateFilterEnd) { _ in clearSelection() }
+        .onChange(of: locations.flatMap { $0.photos.map(\.url.path) }) { _ in clearSelection() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var displayedLocations: [PhotoLocationGroup] {
-        guard dateFilterEnabled else { return locations }
-        return PhotoLocationGroup.filtering(
-            locations,
-            from: dateFilterStart,
-            through: dateFilterEnd
-        )
-    }
-
-    private var dateFilterControl: some View {
-        Button {
-            dateFilterPresented.toggle()
-        } label: {
-            Label(dateFilterEnabled ? "Date Filter" : "All Dates", systemImage: "calendar")
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .popover(isPresented: $dateFilterPresented, arrowEdge: .top) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Filter Photos by Date")
-                    .font(.headline)
-
-                Toggle("Limit to date range", isOn: $dateFilterEnabled)
-
-                DatePicker(
-                    "From",
-                    selection: $dateFilterStart,
-                    in: ...dateFilterEnd,
-                    displayedComponents: .date
-                )
-                .disabled(!dateFilterEnabled)
-
-                DatePicker(
-                    "Through",
-                    selection: $dateFilterEnd,
-                    in: dateFilterStart...,
-                    displayedComponents: .date
-                )
-                .disabled(!dateFilterEnabled)
-
-                Text("\(visiblePhotoCount) of \(totalPhotoCount) photos")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                HStack {
-                    Spacer()
-                    Button("Show All Dates") {
-                        dateFilterEnabled = false
-                        dateFilterPresented = false
-                    }
-                    .disabled(!dateFilterEnabled)
-                }
-            }
-            .padding(16)
-            .frame(width: 300)
-        }
-    }
-
-    private var totalPhotoCount: Int {
-        locations.reduce(0) { $0 + $1.photos.count }
-    }
-
-    private var visiblePhotoCount: Int {
-        displayedLocations.reduce(0) { $0 + $1.photos.count }
     }
 
     private var locationInspector: some View {

@@ -10,6 +10,13 @@ struct Photo: Identifiable, Sendable, Codable {
     let longitude: Double?
     var videoURL: URL? = nil
     var isVideo: Bool = false
+
+    var hasValidLocation: Bool {
+        guard let latitude, let longitude, latitude.isFinite, longitude.isFinite else {
+            return false
+        }
+        return (-90...90).contains(latitude) && (-180...180).contains(longitude)
+    }
     
     enum CodingKeys: String, CodingKey {
         case url, date, filename, exifMetadata, latitude, longitude, videoURL, isVideo

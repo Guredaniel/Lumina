@@ -16,6 +16,15 @@ enum SidebarSelection: Hashable {
 struct ContentView: View {
     @ObservedObject var viewModel: PhotoViewModel
     @State private var selection: SidebarSelection? = .allPhotos
+    @State private var searchText = ""
+    @State private var mediaFilter = PhotoMediaFilter.all
+    @State private var favoritesOnly = false
+    @State private var locationOnly = false
+    @State private var dateFilterEnabled = false
+    @State private var dateFilterFollowsTimelineSelection = false
+    @State private var dateFilterPresented = false
+    @State private var dateFilterStart = Date.now
+    @State private var dateFilterEnd = Date.now
     @State private var tripToRename: TripAlbum?
     @State private var renameText = ""
     @State private var tripToEdit: TripAlbum?
@@ -76,12 +85,14 @@ struct ContentView: View {
             detailView
         }
         .frame(minWidth: 800, minHeight: 600)
+        .searchable(text: $searchText, placement: .toolbar, prompt: "Search photos and albums")
         .overlay { previewOverlay }
         .overlay(alignment: .bottom) { undoRemovalBanner }
         .onAppear { viewModel.loadDirectories() }
         .onChange(of: viewModel.photoMonths) { _ in syncSelection() }
         .onChange(of: viewModel.selectedDirectories) { _ in syncSelection() }
         .onChange(of: viewModel.tripAlbums) { _ in syncSelection() }
+        .onChange(of: selection) { _ in syncDateFilterWithSelection() }
         .sheet(isPresented: $isCreatingAlbum) {
             createAlbumSheet(for: [])
         }
@@ -109,6 +120,34 @@ struct ContentView: View {
         if let currentSelection = selection, validatedSelection != currentSelection {
             selection = validatedSelection
         }
+    }
+
+    private func syncDateFilterWithSelection() {
+        guard let selection else { return }
+
+        let dateRange: ClosedRange<Date>?
+        switch selection {
+        case .year(let year), .sourceYear(_, let year):
+            dateRange = PhotoLibraryFilter.dateRange(forYear: year)
+        case .month(let id):
+            dateRange = viewModel.photoMonth(withID: id).flatMap { PhotoLibraryFilter.dateRange(forMonth: $0) }
+        case .sourceMonth(let directory, let id):
+            dateRange = sourcePhotoMonth(withID: id, directory: directory)
+                .flatMap { PhotoLibraryFilter.dateRange(forMonth: $0) }
+        default:
+            if dateFilterFollowsTimelineSelection {
+                dateFilterEnabled = false
+                dateFilterFollowsTimelineSelection = false
+            }
+            return
+        }
+
+        guard let dateRange else { return }
+        dateFilterStart = dateRange.lowerBound
+        dateFilterEnd = dateRange.upperBound
+        dateFilterEnabled = true
+        dateFilterFollowsTimelineSelection = true
+        dateFilterPresented = false
     }
 
     private var sidebarView: some View {
@@ -369,96 +408,118 @@ struct ContentView: View {
         } else if viewModel.isLoading || (viewModel.photoMonths.isEmpty && viewModel.isScanning) {
             loadingView
         } else if case .map = validatedSelection {
-            PhotoMapView(photos: viewModel.allPhotosFlat) { photo in
-                viewModel.selectedPhoto = photo
+            VStack(spacing: 0) {
+                photoFilterControls
+                matchingAlbumResults
+                PhotoMapView(photos: matchingPhotos) { photo in
+                    viewModel.selectedPhoto = photo
+                }
             }
             .navigationTitle(detailTitle)
         } else {
-            ScrollView(.vertical) {
+            VStack(spacing: 0) {
+                photoFilterControls
+                ScrollView(.vertical) {
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        matchingAlbumResults
                         switch validatedSelection {
-                    case .allPhotos:
-                        ForEach(viewModel.photoMonths) { month in
-                            PhotoGridView(month: month, viewModel: viewModel)
-                        }
-                    case .favorites:
-                        if viewModel.favoritePhotos.isEmpty {
-                            VStack(spacing: 16) {
-                                Image(systemName: "heart.slash")
-                                    .font(.system(size: 48))
-                                    .foregroundColor(.gray)
-                                Text("No Favorites Yet")
-                                    .font(.title2)
-                                    .foregroundColor(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 400)
-                        } else {
-                            PhotoGridView(title: "Favorites", photos: viewModel.favoritePhotos, viewModel: viewModel)
-                        }
-                    case .map:
-                        EmptyView()
-                    case .year(let selectedYear):
-                        if let monthsInYear = viewModel.groupedYears[selectedYear], !monthsInYear.isEmpty {
-                            ForEach(monthsInYear) { month in
+                        case .allPhotos:
+                            ForEach(filteredMonths(viewModel.photoMonths)) { month in
                                 PhotoGridView(month: month, viewModel: viewModel)
                             }
-                        } else {
-                            noContentView(message: "No photos were found for the selected year.")
-                        }
-                    case .month(let id):
-                        if let month = viewModel.photoMonth(withID: id) {
-                            PhotoGridView(month: month, viewModel: viewModel)
-                        } else {
-                            noContentView(message: "No photos were found for the selected month.")
-                        }
-                    case .source(let directory):
-                        let months = photoMonths(for: directory)
-                        if months.isEmpty {
-                            noContentView(message: "No photos were found in \(directory.lastPathComponent).")
-                        } else {
-                            ForEach(months) { month in
-                                PhotoGridView(month: month, viewModel: viewModel)
-                            }
-                        }
-                    case .sourceYear(let directory, let selectedYear):
-                        let years = groupedYears(for: directory)
-                        if let monthsInYear = years[selectedYear], !monthsInYear.isEmpty {
-                            ForEach(monthsInYear) { month in
-                                PhotoGridView(month: month, viewModel: viewModel)
-                            }
-                        } else {
-                            noContentView(message: "No photos were found for \(directory.lastPathComponent) in \(selectedYear).")
-                        }
-                    case .sourceMonth(let directory, let id):
-                        if let month = sourcePhotoMonth(withID: id, directory: directory) {
-                            PhotoGridView(month: month, viewModel: viewModel)
-                        } else {
-                            noContentView(message: "No photos were found in \(directory.lastPathComponent) for the selected month.")
-                        }
-                    case .trip(let id):
-                        if let trip = viewModel.tripAlbum(withID: id) {
-                            if trip.photos.isEmpty {
-                                VStack(spacing: 12) {
-                                    Image(systemName: "folder")
-                                        .font(.system(size: 32))
-                                        .foregroundStyle(.secondary)
-                                    Text("This album is empty")
-                                        .font(.headline)
-                                    Button("Browse All Photos") {
-                                        selection = .allPhotos
-                                    }
+                        case .favorites:
+                            if viewModel.favoritePhotos.isEmpty {
+                                VStack(spacing: 16) {
+                                    Image(systemName: "heart.slash")
+                                        .font(.system(size: 48))
+                                        .foregroundColor(.gray)
+                                    Text("No Favorites Yet")
+                                        .font(.title2)
+                                        .foregroundColor(.secondary)
                                 }
-                                .frame(maxWidth: .infinity, minHeight: 300)
+                                .frame(maxWidth: .infinity, minHeight: 400)
                             } else {
-                                PhotoGridView(title: "\(trip.title) · \(trip.dateRange)", photos: trip.photos, viewModel: viewModel, tripID: trip.id)
+                                PhotoGridView(title: "Favorites", photos: matchingPhotos, viewModel: viewModel)
                             }
-                        } else {
-                            noContentView(message: "This trip is no longer available.")
-                        }
+                        case .map:
+                            EmptyView()
+                        case .year(let selectedYear):
+                            if let monthsInYear = viewModel.groupedYears[selectedYear], !monthsInYear.isEmpty {
+                                ForEach(filteredMonths(monthsInYear)) { month in
+                                    PhotoGridView(month: month, viewModel: viewModel)
+                                }
+                            } else {
+                                noContentView(message: "No photos were found for the selected year.")
+                            }
+                        case .month(let id):
+                            if let month = viewModel.photoMonth(withID: id) {
+                                if let filteredMonth = filteredMonth(month) {
+                                    PhotoGridView(month: filteredMonth, viewModel: viewModel)
+                                }
+                            } else {
+                                noContentView(message: "No photos were found for the selected month.")
+                            }
+                        case .source(let directory):
+                            let months = photoMonths(for: directory)
+                            if months.isEmpty {
+                                noContentView(message: "No photos were found in \(directory.lastPathComponent).")
+                            } else {
+                                ForEach(filteredMonths(months)) { month in
+                                    PhotoGridView(month: month, viewModel: viewModel)
+                                }
+                            }
+                        case .sourceYear(let directory, let selectedYear):
+                            let years = groupedYears(for: directory)
+                            if let monthsInYear = years[selectedYear], !monthsInYear.isEmpty {
+                                ForEach(filteredMonths(monthsInYear)) { month in
+                                    PhotoGridView(month: month, viewModel: viewModel)
+                                }
+                            } else {
+                                noContentView(message: "No photos were found for \(directory.lastPathComponent) in \(selectedYear).")
+                            }
+                        case .sourceMonth(let directory, let id):
+                            if let month = sourcePhotoMonth(withID: id, directory: directory) {
+                                if let filteredMonth = filteredMonth(month) {
+                                    PhotoGridView(month: filteredMonth, viewModel: viewModel)
+                                }
+                            } else {
+                                noContentView(message: "No photos were found in \(directory.lastPathComponent) for the selected month.")
+                            }
+                        case .trip(let id):
+                            if let trip = viewModel.tripAlbum(withID: id) {
+                                if trip.photos.isEmpty {
+                                    VStack(spacing: 12) {
+                                        Image(systemName: "folder")
+                                            .font(.system(size: 32))
+                                            .foregroundStyle(.secondary)
+                                        Text("This album is empty")
+                                            .font(.headline)
+                                        Button("Browse All Photos") {
+                                            selection = .allPhotos
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 300)
+                                } else {
+                                    PhotoGridView(
+                                        title: "\(trip.title) · \(trip.dateRange)",
+                                        photos: matchingPhotos,
+                                        viewModel: viewModel,
+                                        tripID: trip.id
+                                    )
+                                }
+                            } else {
+                                noContentView(message: "This trip is no longer available.")
+                            }
                         }
                     }
+                }
+                .id(validatedSelection)
+                .overlay {
+                    if !selectedScopePhotos.isEmpty && matchingPhotos.isEmpty && matchingAlbums.isEmpty {
+                        noMatchingPhotosView
+                    }
+                }
             }
-            .id(validatedSelection)
             .overlay(alignment: .bottomTrailing) {
                 selectionBubble
                     .padding(20)
@@ -466,6 +527,246 @@ struct ContentView: View {
             .navigationTitle(detailTitle)
             .navigationSubtitle(detailSubtitle)
         }
+    }
+
+    private var photoFilterControls: some View {
+        HStack(spacing: 10) {
+            Menu {
+                Picker("Media Type", selection: $mediaFilter) {
+                    ForEach(PhotoMediaFilter.allCases) { filter in
+                        Text(filter.title).tag(filter)
+                    }
+                }
+                Divider()
+                Toggle("Favorites only", isOn: $favoritesOnly)
+                Toggle("Has GPS location", isOn: $locationOnly)
+            } label: {
+                Label("Filters", systemImage: hasActiveFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            }
+            .help("Filter by media type, favorites, and location")
+
+            Button {
+                dateFilterPresented.toggle()
+            } label: {
+                Label(dateFilterEnabled ? "Date Range" : "Dates", systemImage: "calendar")
+            }
+            .popover(isPresented: $dateFilterPresented, arrowEdge: .top) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Filter by Capture Date")
+                        .font(.headline)
+
+                    Toggle(
+                        "Limit to date range",
+                        isOn: Binding(
+                            get: { dateFilterEnabled },
+                            set: setDateFilterEnabled
+                        )
+                    )
+
+                    DatePicker(
+                        "From",
+                        selection: Binding(
+                            get: { dateFilterStart },
+                            set: {
+                                dateFilterStart = $0
+                                dateFilterFollowsTimelineSelection = false
+                            }
+                        ),
+                        in: ...dateFilterEnd,
+                        displayedComponents: .date
+                    )
+                    .disabled(!dateFilterEnabled)
+
+                    DatePicker(
+                        "Through",
+                        selection: Binding(
+                            get: { dateFilterEnd },
+                            set: {
+                                dateFilterEnd = $0
+                                dateFilterFollowsTimelineSelection = false
+                            }
+                        ),
+                        in: dateFilterStart...,
+                        displayedComponents: .date
+                    )
+                    .disabled(!dateFilterEnabled)
+
+                    if dateFilterEnabled {
+                        Button("Clear Date Filter") {
+                            dateFilterEnabled = false
+                            dateFilterFollowsTimelineSelection = false
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(width: 300)
+            }
+            .help("Limit photos to a capture date range")
+
+            if hasActiveFilters {
+                Button("Clear") {
+                    clearPhotoFilters()
+                }
+                .buttonStyle(.borderless)
+                .help("Clear search and filters")
+            }
+
+            Spacer()
+
+            Text("\(matchingPhotos.count) of \(selectedScopePhotos.count) photos")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
+        .padding(.vertical, 10)
+    }
+
+    private var selectedScopePhotos: [Photo] {
+        switch validatedSelection {
+        case .allPhotos, .map:
+            viewModel.allPhotosFlat
+        case .favorites:
+            viewModel.favoritePhotos
+        case .source(let directory):
+            photoMonths(for: directory).flatMap(\.photos)
+        case .sourceYear(let directory, let year):
+            groupedYears(for: directory)[year, default: []].flatMap(\.photos)
+        case .sourceMonth(let directory, let id):
+            sourcePhotoMonth(withID: id, directory: directory)?.photos ?? []
+        case .year(let year):
+            viewModel.groupedYears[year, default: []].flatMap(\.photos)
+        case .month(let id):
+            viewModel.photoMonth(withID: id)?.photos ?? []
+        case .trip(let id):
+            viewModel.tripAlbum(withID: id)?.photos ?? []
+        }
+    }
+
+    private var matchingPhotos: [Photo] {
+        PhotoLibraryFilter.filter(
+            selectedScopePhotos,
+            searchText: searchText,
+            mediaType: mediaFilter,
+            favoritePaths: viewModel.favoritePaths,
+            favoritesOnly: favoritesOnly,
+            locationOnly: locationOnly,
+            dateRange: activeDateRange
+        )
+    }
+
+    private var matchingAlbums: [TripAlbum] {
+        PhotoLibraryFilter.matchingAlbums(viewModel.tripAlbums, searchText: searchText)
+    }
+
+    @ViewBuilder
+    private var matchingAlbumResults: some View {
+        if !matchingAlbums.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Matching Albums")
+                    .font(.headline)
+                    .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
+                    .padding(.top, AppConstants.GridDisplay.gridPadding)
+
+                ForEach(matchingAlbums) { album in
+                    Button {
+                        searchText = ""
+                        selection = .trip(album.id)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(album.title)
+                                Text(album.photoCountLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: viewModel.iconName(for: album))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, AppConstants.GridDisplay.gridPadding)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open album")
+                }
+            }
+            .padding(.bottom, AppConstants.GridDisplay.gridPadding)
+        }
+    }
+
+    private var activeDateRange: ClosedRange<Date>? {
+        guard dateFilterEnabled else { return nil }
+        return dateFilterStart...dateFilterEnd
+    }
+
+    private var hasSearchQuery: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var hasActiveFilters: Bool {
+        hasSearchQuery
+            || mediaFilter != .all
+            || favoritesOnly
+            || locationOnly
+            || dateFilterEnabled
+    }
+
+    private func filteredMonths(_ months: [PhotoMonth]) -> [PhotoMonth] {
+        months.compactMap(filteredMonth)
+    }
+
+    private func filteredMonth(_ month: PhotoMonth) -> PhotoMonth? {
+        let photos = PhotoLibraryFilter.filter(
+            month.photos,
+            searchText: searchText,
+            mediaType: mediaFilter,
+            favoritePaths: viewModel.favoritePaths,
+            favoritesOnly: favoritesOnly,
+            locationOnly: locationOnly,
+            dateRange: activeDateRange
+        )
+        guard !photos.isEmpty else { return nil }
+        return PhotoMonth(year: month.year, month: month.month, photos: photos)
+    }
+
+    private func setDateFilterEnabled(_ enabled: Bool) {
+        dateFilterFollowsTimelineSelection = false
+        if enabled {
+            let calendar = Calendar.current
+            let dates = selectedScopePhotos.map(\.date)
+            dateFilterStart = calendar.startOfDay(for: dates.min() ?? .now)
+            dateFilterEnd = calendar.startOfDay(for: dates.max() ?? .now)
+        }
+        dateFilterEnabled = enabled
+    }
+
+    private func clearPhotoFilters() {
+        searchText = ""
+        mediaFilter = .all
+        favoritesOnly = false
+        locationOnly = false
+        dateFilterEnabled = false
+        dateFilterFollowsTimelineSelection = false
+    }
+
+    private var noMatchingPhotosView: some View {
+        VStack(spacing: 12) {
+            Image(systemName: hasSearchQuery ? "magnifyingglass" : "line.3.horizontal.decrease.circle")
+                .font(.system(size: 36))
+                .foregroundStyle(.secondary)
+            Text(hasSearchQuery ? "No Search Results" : "No Photos Match These Filters")
+                .font(.headline)
+            Text("Try changing your search or filters.")
+                .foregroundStyle(.secondary)
+            Button("Clear Search and Filters", action: clearPhotoFilters)
+                .buttonStyle(.bordered)
+                .disabled(!hasActiveFilters)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.background.opacity(0.92))
     }
 
     private var detailSubtitle: Text {
@@ -566,14 +867,14 @@ struct ContentView: View {
             .glassEffect(.regular, in: Capsule())
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if !viewModel.allPhotosFlat.isEmpty {
-            Button("Select Photos", systemImage: "checkmark.circle") {
+            Button("Select Items", systemImage: "checkmark.circle") {
                 viewModel.beginPhotoSelection()
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .glassEffect(.regular, in: Capsule())
-            .help("Select photos across the library")
+            .help("Select items across the library")
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

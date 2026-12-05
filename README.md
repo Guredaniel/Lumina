@@ -7,7 +7,8 @@ Lumina is a native macOS photo browser built with SwiftUI. It scans local photo 
 - Scan selected folders recursively for photos and supported videos
 - Organize photos by capture month and year, with file-date fallback
 - Browse by source folder, year, month, favorites, or map
-- View geotagged photos on MapKit and filter locations by date range
+- Search photo filenames and album titles, and filter the current view by capture date, media type, favorites, and GPS availability
+- View geotagged photos on MapKit using the same search and filters
 - Preview full-resolution images with EXIF metadata and navigation controls
 - Play looping slideshows with configurable intervals
 - Play supported videos and Live Photos
@@ -50,10 +51,11 @@ The executable is available in the SwiftPM build directory as `Lumina`.
 
 1. Launch Lumina and open **Settings > Directories** to add photo folders.
 2. Use **All Photos**, **Favorites**, **Sources**, or the timeline sidebar to browse the library.
-3. Open the **Map** view to explore geotagged photos and optionally limit it to a date range.
-4. Select a thumbnail to open the full preview, view metadata, navigate photos, or start a slideshow.
-5. Use the photo context menu or preview controls to favorite, add to an album, or delete photos.
-6. Use Settings to adjust grid density, slideshow interval, Live Photo playback, trip detection, cache storage, and location privacy.
+3. Use the toolbar search field to find photo filenames and album titles; select a matching album result to open it. Use **Filters** to narrow by photos/videos, favorites, or GPS location, and **Dates** to set an inclusive capture-date range. Selecting a timeline month or year automatically sets the date range to that period; returning to **All Photos** clears that automatic range. Manually chosen date ranges remain active.
+4. Open the **Map** view to explore geotagged photos; search and library filters apply there too.
+5. Select a thumbnail to open the full preview, view metadata, navigate photos, or start a slideshow.
+6. Use the photo context menu or preview controls to favorite, add to an album, or delete photos.
+7. Use Settings to adjust grid density, slideshow interval, Live Photo playback, trip detection, cache storage, and location privacy.
 
 Lumina refreshes the source folders from the sidebar refresh action or **View > Refresh Library**.
 
@@ -71,6 +73,7 @@ Lumina/
 │   ├── Models/
 │   │   ├── AppSettings.swift            # Persistent app preferences
 │   │   ├── Photo.swift                  # Photo metadata model
+│   │   ├── PhotoLibraryFilter.swift      # Search and library filtering
 │   │   ├── PhotoMonth.swift             # Timeline grouping
 │   │   ├── TripAlbum.swift              # Trip and manual album model
 │   │   ├── ThumbnailCache.swift         # Cache coordination
@@ -93,6 +96,7 @@ Lumina/
 │   │   └── SettingsView.swift           # App preferences
 │   └── PhotoViewerApp.swift             # App entry point
 ├── Tests/PhotoViewerTests/              # Unit and integration tests
+│   └── PhotoLibraryFilterTests.swift    # Search and filter behavior
 ├── Info.plist                           # macOS app metadata
 ├── Package.swift                        # Swift package manifest
 └── build.sh                             # SwiftPM app bundle build script
